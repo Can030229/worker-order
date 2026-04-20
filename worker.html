@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简易工单管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f5f7fa;
+            padding: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: #409eff;
+            color: white;
+        }
+
+        .btn-success {
+            background: #67c23a;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #f56c6c;
+            color: white;
+        }
+
+        .order-item {
+            border: 1px solid #eee;
+            border-left: 4px solid #999;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .order-item.wait {
+            border-left-color: #f56c6c;
+        }
+
+        .order-item.process {
+            border-left-color: #e6a23c;
+        }
+
+        .order-item.done {
+            border-left-color: #67c23a;
+        }
+
+        .order-info {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .order-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .order-desc {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .order-time {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .order-actions {
+            display: flex;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📋 简易工单管理系统</h1>
+    </div>
+
+    <!-- 新建工单 -->
+    <div class="card">
+        <h3>新建工单</h3>
+        <br>
+        <div class="form-group">
+            <label>工单标题</label>
+            <input type="text" id="title" placeholder="请输入工单标题">
+        </div>
+        <div class="form-group">
+            <label>工单描述</label>
+            <textarea id="desc" placeholder="请输入问题/需求描述"></textarea>
+        </div>
+        <button class="btn-primary" onclick="addOrder()">提交工单</button>
+    </div>
+
+    <!-- 工单列表 -->
+    <div class="card">
+        <h3>工单列表</h3>
+        <br>
+        <div id="orderList"></div>
+    </div>
+
+    <script>
+        // 初始化工单列表
+        let orderList = JSON.parse(localStorage.getItem('orderList')) || [];
+
+        // 渲染列表
+        function renderList() {
+            const container = document.getElementById('orderList');
+            container.innerHTML = '';
+
+            if (orderList.length === 0) {
+                container.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">暂无工单</div>';
+                return;
+            }
+
+            orderList.forEach((item, index) => {
+                const statusClass = {
+                    0: 'wait',
+                    1: 'process',
+                    2: 'done'
+                }[item.status];
+
+                const statusText = {
+                    0: '待处理',
+                    1: '处理中',
+                    2: '已完成'
+                }[item.status];
+
+                const div = document.createElement('div');
+                div.className = `order-item ${statusClass}`;
+                div.innerHTML = `
+                    <div class="order-info">
+                        <div class="order-title">${item.title}</div>
+                        <div class="order-desc">${item.desc}</div>
+                        <div class="order-time">${item.time} | 状态：${statusText}</div>
+                    </div>
+                    <div class="order-actions">
+                        ${item.status !== 2 ? `<button class="btn-success" onclick="changeStatus(${index})">设为已完成</button>` : ''}
+                        <button class="btn-danger" onclick="deleteOrder(${index})">删除</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // 添加工单
+        function addOrder() {
+            const title = document.getElementById('title').value.trim();
+            const desc = document.getElementById('desc').value.trim();
+
+            if (!title) {
+                alert('请输入工单标题');
+                return;
+            }
+
+            const now = new Date();
+            const time = now.getFullYear() + '-' + 
+                        String(now.getMonth()+1).padStart(2, '0') + '-' + 
+                        String(now.getDate()).padStart(2, '0') + ' ' + 
+                        String(now.getHours()).padStart(2, '0') + ':' + 
+                        String(now.getMinutes()).padStart(2, '0');
+
+            orderList.unshift({
+                title,
+                desc,
+                status: 0, // 0待处理 1处理中 2已完成
+                time
+            });
+
+            // 保存到本地
+            localStorage.setItem('orderList', JSON.stringify(orderList));
+            
+            // 清空输入框
+            document.getElementById('title').value = '';
+            document.getElementById('desc').value = '';
+            
+            renderList();
+            alert('工单创建成功！');
+        }
+
+        // 修改状态为已完成
+        function changeStatus(index) {
+            orderList[index].status = 2;
+            localStorage.setItem('orderList', JSON.stringify(orderList));
+            renderList();
+        }
+
+        // 删除工单
+        function deleteOrder(index) {
+            if (!confirm('确定要删除该工单吗？')) return;
+            orderList.splice(index, 1);
+            localStorage.setItem('orderList', JSON.stringify(orderList));
+            renderList();
+        }
+
+        // 初始渲染
+        renderList();
+    </script>
+</body>
+</html>
